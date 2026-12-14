@@ -14,7 +14,7 @@
 // 依存: Node.js 18+ の標準モジュールのみ (外部 npm パッケージ不要)
 //
 // 使い方:
-//   node notify.mjs <EventName>
+//   node notify.mjs <EventName> [--codex]
 //     <EventName> := Stop | Notification | SubagentStop | UserApproval
 //
 //   Claude Code / Codex CLI の hook からは stdin に JSON が流れてくる場合があるが、
@@ -39,11 +39,14 @@ import { request as httpRequest } from 'node:http';
 import { promisify } from 'node:util';
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
   unlinkSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -156,7 +159,7 @@ function detectPlatform() {
 function resolveAssetsDir() {
   const envDir = process.env.ZUNDAMON_ASSETS_DIR;
   if (envDir && existsSync(envDir)) {
-    return envDir;
+    return path.resolve(envDir);
   }
   const hereDir = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
@@ -184,7 +187,7 @@ function isPlayableFile(filePath) {
 /** WSL の Linux パスを Windows パスへ変換する。失敗したら null を返す */
 async function wslToWindowsPath(linuxPath) {
   try {
-    const { stdout } = await execFileAsync('wslpath', ['-w', linuxPath]);
+    const { stdout } = await execFileAsync('wslpath', ['-w', linuxPath], { timeout: 5000 });
     return stdout.trim();
   } catch (e) {
     logDebug(`wslpath failed: ${e.message}`);
@@ -215,20 +218,28 @@ function escapePSSingleQuoted(s) {
 
 const DEFAULT_COOLDOWN_MS = 3000;
 
+function parseNonNegativeInteger(value) {
+  if (!/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 /** クールダウン時間(ms)を解決する。既定 3000ms、0 で無効化。 */
 function resolveCooldownMs() {
   const raw = process.env.ZUNDAMON_COOLDOWN_MS;
   if (raw !== undefined && raw !== '') {
-    const n = Number.parseInt(raw, 10);
-    if (Number.isInteger(n) && n >= 0) return n;
+    const n = parseNonNegativeInteger(raw);
+    if (n !== null) return n;
     logWarn(`ZUNDAMON_COOLDOWN_MS is not a valid non-negative integer: ${raw}`);
   }
   return DEFAULT_COOLDOWN_MS;
 }
 
-/** イベントごとのロックファイルパス (eventName は既知の英数字のみ) */
+/** 共有の /tmp でもユーザーごとに分離し、dry-run が実際の通知を抑えないようにする。 */
 function cooldownLockPath(eventName) {
-  return path.join(os.tmpdir(), `himari-code-notify.${eventName}.lock`);
+  const uid = process.getuid?.() ?? 'local';
+  const mode = process.env.ZUNDAMON_DRY_RUN === '1' ? '.dry-run' : '';
+  return path.join(os.tmpdir(), `himari-code-notify.${uid}.${eventName}${mode}.lock`);
 }
 
 /**
@@ -240,25 +251,46 @@ function cooldownLockPath(eventName) {
 function acquireCooldown(eventName, cooldownMs) {
   if (cooldownMs <= 0) return true;
   const lockPath = cooldownLockPath(eventName);
-  const now = Date.now();
+  let pending = `${lockPath}.pending`;
+  const abandoned = [];
+  let ownsPending = false;
   try {
-    if (existsSync(lockPath)) {
-      const prev = Number.parseInt(readFileSync(lockPath, 'utf8').trim(), 10);
-      if (Number.isInteger(prev) && now - prev < cooldownMs) {
-        logDebug(
-          `cooldown active for ${eventName} ` +
-            `(${now - prev}ms < ${cooldownMs}ms), skipping`
-        );
-        return false;
+    // 古い作業ファイルを先に消すと、同時に復旧する別の hook のロックを
+    // 消してしまう。全員が同じ次の名前で競合し、更新に成功した側だけが片付ける。
+    for (;;) {
+      const guard = lstatSync(pending, { throwIfNoEntry: false });
+      if (!guard) break;
+      if (Math.abs(Date.now() - guard.mtimeMs) <= 30000) return false;
+      abandoned.push(pending);
+      pending += '.retry';
+    }
+    writeFileSync(pending, '', { flag: 'wx', mode: 0o600 });
+    ownsPending = true;
+    const last = lstatSync(lockPath, { throwIfNoEntry: false });
+    if (last) {
+      const age = Date.now() - Math.floor(last.mtimeMs);
+      if (age >= 0 && age < cooldownMs) return false;
+    }
+    // 更新時刻を再生開始の目印にする。既存のリンク先に書き込まない。
+    renameSync(pending, lockPath);
+    ownsPending = false;
+    for (const old of abandoned.reverse()) unlinkSync(old);
+  } catch (e) {
+    if (!ownsPending && e.code === 'EEXIST') return false;
+    if (ownsPending && e.code === 'ENOENT' && e.syscall === 'rename') {
+      // 長時間のプロセス停止中に別の hook が復旧済み。後続のロックには触れない。
+      ownsPending = false;
+      return false;
+    }
+    logDebug(`cooldown unavailable: ${e.message}`);
+  } finally {
+    if (ownsPending) {
+      try {
+        unlinkSync(pending);
+      } catch (e) {
+        logDebug(`cooldown cleanup failed: ${e.message}`);
       }
     }
-  } catch (e) {
-    logDebug(`cooldown read failed: ${e.message}`);
-  }
-  try {
-    writeFileSync(lockPath, String(now));
-  } catch (e) {
-    logDebug(`cooldown write failed: ${e.message}`);
   }
   return true;
 }
@@ -317,13 +349,13 @@ function resolvePhrase(eventName, userConfig) {
  *   優先順位: phrases.json.speakerId > ZUNDAMON_SPEAKER_ID > デフォルト
  */
 function resolveSpeakerId(userConfig) {
-  if (userConfig && Number.isInteger(userConfig.speakerId)) {
+  if (userConfig && Number.isSafeInteger(userConfig.speakerId) && userConfig.speakerId >= 0) {
     return userConfig.speakerId;
   }
   const envRaw = process.env.ZUNDAMON_SPEAKER_ID;
   if (envRaw !== undefined && envRaw !== '') {
-    const n = Number.parseInt(envRaw, 10);
-    if (Number.isInteger(n)) return n;
+    const n = parseNonNegativeInteger(envRaw);
+    if (n !== null) return n;
     logWarn(`ZUNDAMON_SPEAKER_ID is not a valid integer: ${envRaw}`);
   }
   return DEFAULT_SPEAKER_ID;
@@ -366,11 +398,19 @@ function httpPost(urlString, bodyText, headers = {}) {
         path: u.pathname + u.search,
         method: 'POST',
         headers: reqHeaders,
-        timeout: 10000,
       },
       (res) => {
         const chunks = [];
-        res.on('data', (c) => chunks.push(c));
+        const limit = headers.Accept === 'audio/wav' ? 32 * 1024 * 1024 : 1024 * 1024;
+        let size = 0;
+        res.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > limit) {
+            res.destroy(new Error('VOICEVOX response too large'));
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on('end', () => {
           const buf = Buffer.concat(chunks);
           if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -383,10 +423,10 @@ function httpPost(urlString, bodyText, headers = {}) {
         res.on('error', reject);
       }
     );
+    // 少しずつデータを返し続けるエンジンでも通知を待たせ続けない。
+    const timer = setTimeout(() => req.destroy(new Error('request timeout')), 10000);
+    req.on('close', () => clearTimeout(timer));
     req.on('error', reject);
-    req.on('timeout', () => {
-      req.destroy(new Error('request timeout'));
-    });
     if (bodyBuf) req.write(bodyBuf);
     req.end();
   });
@@ -419,16 +459,11 @@ async function synthesizeWithVoicevox(text, speakerId) {
   const queryRes = await httpPost(queryUrl, null, {
     Accept: 'application/json',
   });
-  let queryBody = queryRes.body.toString('utf8');
-
-  // ---- 拡張ポイント (将来) --------------------------------------------
-  // ここで JSON をパースして speedScale / pitchScale / volumeScale 等を
-  // 書き換えるとトーン調整ができる。例:
-  //   const q = JSON.parse(queryBody);
-  //   q.speedScale = 1.1;
-  //   q.volumeScale = 0.9;
-  //   queryBody = JSON.stringify(q);
-  // --------------------------------------------------------------------
+  const queryBody = queryRes.body.toString('utf8');
+  const query = JSON.parse(queryBody);
+  if (!query || typeof query !== 'object' || Array.isArray(query)) {
+    throw new Error('invalid VOICEVOX audio query');
+  }
 
   // ---- Step 2: synthesis (POST, JSON ボディ → audio/wav) ----
   const synthUrl = `${host}/synthesis?speaker=${speakerId}`;
@@ -438,8 +473,12 @@ async function synthesizeWithVoicevox(text, speakerId) {
     'Content-Type': 'application/json',
   });
 
-  if (!synthRes.body || synthRes.body.length === 0) {
-    throw new Error('voicevox synthesis returned empty body');
+  // HTTP 200 でも HTML のエラーページや途中までの WAV なら同梱音声に戻す。
+  const wav = synthRes.body;
+  if (wav.length <= 44 || wav.toString('latin1', 0, 4) !== 'RIFF' ||
+      wav.toString('latin1', 8, 12) !== 'WAVE' ||
+      wav.readUInt32LE(4) <= 36 || wav.readUInt32LE(4) + 8 > wav.length) {
+    throw new Error('invalid VOICEVOX WAV');
   }
 
   // ---- Step 3: 一時ファイルに保存 ----
@@ -447,7 +486,12 @@ async function synthesizeWithVoicevox(text, speakerId) {
   // /tmp 共有環境での symlink race (先置きによる任意書き込み) を防ぐ。
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'himari-'));
   const tmpFile = path.join(tmpDir, 'voice.wav');
-  writeFileSync(tmpFile, synthRes.body);
+  try {
+    writeFileSync(tmpFile, wav);
+  } catch (e) {
+    cleanupTempFile(tmpFile);
+    throw e;
+  }
   logDebug(`voicevox synth OK: ${tmpFile} (${synthRes.body.length} bytes)`);
   return tmpFile;
 }
@@ -633,7 +677,7 @@ async function main() {
   // EVENT_AUDIO に無いイベント (例: UserApproval) は論理イベントとして扱い、
   // バンドル WAV を持たずフレーズだけ解決する。
   const rawEvent = process.argv[2] || 'Stop';
-  const eventName = DEFAULT_PHRASES[rawEvent] ? rawEvent : 'Stop';
+  const eventName = Object.hasOwn(DEFAULT_PHRASES, rawEvent) ? rawEvent : 'Stop';
   if (eventName !== rawEvent) {
     logDebug(`unknown event: ${rawEvent}. falling back to Stop.`);
   }
@@ -738,5 +782,13 @@ main()
     logDebug(`main() unexpected error: ${e?.stack || e}`);
   })
   .finally(() => {
+    // Codex の Stop 系 hook は JSON を期待する。許可や応答の継続は指示しない。
+    if (process.argv[3] === '--codex') {
+      try {
+        writeSync(1, '{}\n');
+      } catch {
+        // 呼び出し元が既にパイプを閉じていても hook は成功扱いにする。
+      }
+    }
     process.exit(0);
   });

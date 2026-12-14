@@ -2,7 +2,7 @@
 
 本リポジトリは、以下のサードパーティのソフトウェア・コンテンツに依存しています。それぞれの公式利用規約・ガイドラインに従ってご利用ください。
 
-> **注**: 本リポジトリは [zundamon-code-notify](https://github.com/) からの fork です。VOICEVOX キャラクターを「ずんだもん」から「冥鳴ひまり」に差し替えていますが、ソースコードの構造と環境変数名 (`ZUNDAMON_*`) は上流からの移行容易性を保つためそのまま維持しています。
+> **注**: 本リポジトリは [zundamon-code-notify](https://github.com/kurpsaki/zundamon-code-notify) からの fork です。VOICEVOX キャラクターを「ずんだもん」から「冥鳴ひまり」に差し替えていますが、ソースコードの構造と環境変数名 (`ZUNDAMON_*`) は上流からの移行容易性を保つためそのまま維持しています。
 
 ---
 
@@ -86,7 +86,7 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 本リポジトリのコード部分のライセンスは [MIT License](./LICENSE) ですが、**音声データはこれとは別の規約** (VOICEVOX 利用規約 / 冥鳴ひまり利用規約) が適用されます。コードの MIT ライセンスが、音声データの利用を無条件で許諾するものではない点にご注意ください。
 
-なお、本リポジトリは [zundamon-code-notify](https://github.com/) からの fork であり、上流の MIT ライセンス上の著作権表記も [LICENSE](./LICENSE) 内に保持しています。
+なお、本リポジトリは [zundamon-code-notify](https://github.com/kurpsaki/zundamon-code-notify) からの fork であり、上流の MIT ライセンス上の著作権表記も [LICENSE](./LICENSE) 内に保持しています。
 
 ---
 
