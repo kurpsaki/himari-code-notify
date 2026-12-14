@@ -12,9 +12,11 @@
 
 > 最終検証 2026-12-14 — macOS で `node scripts/test.mjs` を実行。30件合格、起動中の VOICEVOX が必要な2件はスキップ。
 
-<video src="https://github.com/user-attachments/assets/af546770-c1f1-40dd-a5e9-c013522f88ac" poster="assets/himari-code-notify-intro-poster.jpg" controls width="100%"></video>
+[![冥鳴ひまりの音声通知を紹介する動画](./assets/himari-code-notify-intro-poster.jpg)][intro]
 
-> 音声あり・35秒 — VOICEVOX:冥鳴ひまり
+[紹介動画をダウンロード（MP4・35秒・約10 MB・音声あり）][intro] — VOICEVOX:冥鳴ひまり
+
+[intro]: ./assets/himari-code-notify-intro.mp4?raw=true
 
 > Claude Code / OpenAI Codex CLI の作業が終わったら、**冥鳴ひまりの声で知らせてくれる** 通知 hook。
 > API キー不要、音声ファイル同梱で即使える。
