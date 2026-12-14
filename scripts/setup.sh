@@ -13,6 +13,8 @@
 #
 # 使い方:
 #   bash scripts/setup.sh
+#   bash scripts/setup.sh --codex-hooks   # 設定用 JSON だけを標準出力へ
+#   bash scripts/setup.sh --claude-hooks
 # =============================================================================
 
 set -euo pipefail
@@ -34,14 +36,46 @@ head()  { printf "\n${BOLD}==> %s${RESET}\n" "$*"; }
 # -----------------------------------------------------------------------------
 # 1. Node.js チェック
 # -----------------------------------------------------------------------------
-head "Node.js の確認"
-if command -v node >/dev/null 2>&1; then
-  NODE_VER="$(node -v)"
-  info "Node.js が見つかりました: ${NODE_VER}"
-else
-  err "Node.js が見つかりません。https://nodejs.org/ から LTS をインストールしてください。"
+if ! command -v node >/dev/null 2>&1; then
+  err "Node.js が見つかりません。https://nodejs.org/ から LTS をインストールしてください。" >&2
   exit 1
 fi
+NODE_VER="$(node -v)"
+if (( $(node -p 'process.versions.node.split(".")[0]') < 18 )); then
+  err "Node.js 18 以上が必要です。現在のバージョンは ${NODE_VER} です。" >&2
+  exit 1
+fi
+
+# 設定の表示時には chmod・音声テスト・ユーザー設定の書き換えを行わない。
+case "${1:-}" in
+  --codex-hooks|--claude-hooks)
+    node - "$REPO_ROOT" "$1" <<'NODE'
+const fs = require('node:fs');
+const path = require('node:path');
+const [, , root, option] = process.argv;
+const codex = option === '--codex-hooks';
+const file = codex ? 'examples/codex-hooks.json' : '.claude/settings.json';
+const placeholder = codex ? '/absolute/path/to/himari-code-notify' : '$CLAUDE_PROJECT_DIR';
+const { hooks } = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+// サンプルのパスはシェルの二重引用符内。JSON のエスケープは stringify に任せる。
+const escapedRoot = root.replace(/["$`\\]/g, c => '\\' + c);
+for (const groups of Object.values(hooks)) {
+  for (const group of groups) {
+    for (const hook of group.hooks) {
+      hook.command = hook.command.replace(placeholder, () => escapedRoot);
+    }
+  }
+}
+console.log(JSON.stringify({ hooks }, null, 2));
+NODE
+    exit 0
+    ;;
+  '') ;;
+  *) echo "使い方: bash scripts/setup.sh [--codex-hooks|--claude-hooks]" >&2; exit 2 ;;
+esac
+
+head "Node.js の確認"
+info "Node.js が見つかりました: ${NODE_VER}"
 
 # -----------------------------------------------------------------------------
 # 2. スクリプトに実行権限を付与
@@ -72,7 +106,7 @@ for f in "${REQUIRED_WAVS[@]}"; do
     info "${f} OK"
   fi
 done
-if (( EMPTY > 0 )); then
+if (( MISSING + EMPTY > 0 )); then
   warn "音声が未配置です。以下のいずれかの方法で用意してください:"
   warn "  A) VOICEVOX を起動して 'bash scripts/generate-voices.sh' を実行"
   warn "  B) 手持ちの WAV ファイルを assets/ に上書き配置"
@@ -104,7 +138,16 @@ case "$UNAME_S" in
       fi
     else
       info "OS: Linux (native)"
-      warn "Linux ネイティブ対応は将来実装予定です。notify-send があれば通知だけ鳴ります。"
+      if command -v paplay >/dev/null 2>&1 || command -v aplay >/dev/null 2>&1; then
+        info "音声再生コマンド OK"
+      else
+        warn "音声再生には paplay または aplay が必要です。"
+      fi
+      if command -v notify-send >/dev/null 2>&1; then
+        info "notify-send OK"
+      else
+        warn "デスクトップ通知には notify-send が必要です。"
+      fi
     fi
     ;;
   *)
@@ -117,7 +160,7 @@ esac
 # -----------------------------------------------------------------------------
 head "動作テスト"
 info "notify.mjs を Stop イベントで実行してみます..."
-ZUNDAMON_DEBUG=1 node "${REPO_ROOT}/.claude/hooks/notify.mjs" Stop || true
+ZUNDAMON_DEBUG=1 ZUNDAMON_COOLDOWN_MS=0 node "${REPO_ROOT}/.claude/hooks/notify.mjs" Stop
 
 # -----------------------------------------------------------------------------
 # 6. zundamon-code-notify 競合チェック
@@ -136,30 +179,20 @@ fi
 # 7. 設定方法の案内
 # -----------------------------------------------------------------------------
 head "Claude Code / Codex CLI への設定方法"
-cat <<EOS
+cat <<'EOS'
 
 [Claude Code]
   このリポジトリ直下で Claude Code を起動すれば .claude/settings.json が
-  自動で読み込まれ、hook が有効になります。別プロジェクトでも使いたい場合は
-  当該プロジェクトの .claude/settings.json に下記を追記してください:
-
-      "hooks": {
-        "Stop": [{
-          "matcher": "",
-          "hooks": [{
-            "type": "command",
-            "command": "node \"${REPO_ROOT}/.claude/hooks/notify.mjs\" Stop"
-          }]
-        }]
-      }
-
-  (Notification / SubagentStop も同様に登録できます)
+  自動で読み込まれます。別プロジェクトでも使う場合は次の出力を
+  対象の .claude/settings.json に追加してください。
+      bash scripts/setup.sh --claude-hooks
 
 [Codex CLI]
-  examples/codex-hooks-config.yaml を参考に ~/.codex/config.toml などへ
-  下記のような設定を追加してください:
+  次の出力を ~/.codex/hooks.json に追加し、Codex の /hooks で確認してください。
+      bash scripts/setup.sh --codex-hooks
 
-      notify = ["node", "${REPO_ROOT}/.claude/hooks/notify.mjs", "Stop"]
+どちらも設定を表示するだけです。既存の hooks は残し、同じイベントには
+配列の要素を追加してください。二重登録にはご注意ください。
 
 セットアップ完了! 静かな冥鳴ひまりライフをお楽しみください。
 EOS

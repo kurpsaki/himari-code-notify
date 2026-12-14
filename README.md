@@ -10,7 +10,7 @@
 
 # himari-code-notify
 
-> 最終動作確認: 2026-11-20 — `node scripts/test.mjs` 20/20 pass (Node.js 18+)
+> 最終検証 2026-12-14 — macOS で `node scripts/test.mjs` を実行。30件合格、起動中の VOICEVOX が必要な2件はスキップ。
 
 <video src="https://github.com/user-attachments/assets/af546770-c1f1-40dd-a5e9-c013522f88ac" poster="assets/himari-code-notify-intro-poster.jpg" controls width="100%"></video>
 
@@ -21,7 +21,7 @@
 
 `VOICEVOX:冥鳴ひまり` のボイスで「作業が完了したわ。」「確認が必要よ。」などを再生し、同時にデスクトップ通知を出します。長時間のビルドや LLM 生成中に別作業していても、完了に気づけます。
 
-> 本リポジトリは [zundamon-code-notify](https://github.com/) からの fork です。VOICEVOX キャラクターを「ずんだもん (speaker 3)」から「冥鳴ひまり (speaker 14)」に差し替えています。**環境変数名は上流互換のため `ZUNDAMON_*` のまま維持**しています (詳細は下記「環境変数リファレンス」参照)。
+> 本リポジトリは [zundamon-code-notify](https://github.com/kurpsaki/zundamon-code-notify) からの fork です。VOICEVOX キャラクターを「ずんだもん (speaker 3)」から「冥鳴ひまり (speaker 14)」に差し替えています。**環境変数名は上流互換のため `ZUNDAMON_*` のまま維持**しています (詳細は下記「環境変数リファレンス」参照)。
 
 ---
 
@@ -56,7 +56,7 @@ himari-code-notify/
 │   └── hooks/
 │       └── notify.mjs           # 本体スクリプト (両ツール共通)
 ├── examples/
-│   └── codex-hooks-config.yaml  # Codex CLI 用設定サンプル
+│   └── codex-hooks.json         # Codex CLI 用設定サンプル
 ├── scripts/
 │   ├── generate-voices.sh       # VOICEVOX で assets/*.wav を事前生成
 │   ├── setup.sh                 # 初期セットアップ支援
@@ -84,7 +84,7 @@ himari-code-notify/
 
 ### 共通: Node.js を入れる
 
-[Node.js 公式サイト](https://nodejs.org/) から LTS をインストールしておいてください (18 以上推奨)。
+[Node.js 公式サイト](https://nodejs.org/) から LTS をインストールしておいてください (18 以上が必要)。
 
 ```bash
 node -v   # v18.x 以上になっていれば OK
@@ -94,14 +94,14 @@ node -v   # v18.x 以上になっていれば OK
 
 ```bash
 # 1. リポジトリをクローン
-git clone https://github.com/<your-account>/himari-code-notify.git
+git clone https://github.com/kurpsaki/himari-code-notify.git
 cd himari-code-notify
 
 # 2. セットアップスクリプトを実行 (権限付与 / 動作確認)
 bash scripts/setup.sh
 
-# 3. 音声テスト
-ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
+# 3. 利用するツールの設定を表示 (下記の設定方法を参照)
+bash scripts/setup.sh --codex-hooks   # または --claude-hooks
 ```
 
 初回の通知時に、macOS から「"osascript" が通知を送信しようとしています」と確認が出ます。**システム設定 > 通知 > スクリプトエディタ (or osascript)** で通知を許可してください。
@@ -115,12 +115,11 @@ ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
 
 ```bash
 # WSL2 のシェル内で
-git clone https://github.com/<your-account>/himari-code-notify.git
+git clone https://github.com/kurpsaki/himari-code-notify.git
 cd himari-code-notify
 
 bash scripts/setup.sh
-
-ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
+bash scripts/setup.sh --codex-hooks   # または --claude-hooks
 ```
 
 WSL から `powershell.exe` を経由して Windows 側で再生・通知します。`wslpath` で自動的にパス変換するので、音声ファイルは WSL 側 (`/home/<user>/...`) に置いたままで OK です。
@@ -131,47 +130,13 @@ WSL から `powershell.exe` を経由して Windows 側で再生・通知しま�
 
 本リポジトリ直下 (= `himari-code-notify/`) で Claude Code を起動するなら、同梱の `.claude/settings.json` が自動で読み込まれてそのまま動きます。
 
-別プロジェクトから呼びたい場合は、そのプロジェクトの `.claude/settings.json` に次を追記してください (パスは実際の場所に置き換える):
+別のプロジェクトで使うには、次のコマンドでこのリポジトリの絶対パスを含む JSON を表示します。
 
-```json
-{
-  "hooks": {
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node /absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs Stop"
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node /absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs Notification"
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node /absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs SubagentStop"
-          }
-        ]
-      }
-    ]
-  }
-}
+```bash
+bash scripts/setup.sh --claude-hooks
 ```
+
+表示された設定を対象プロジェクトの `.claude/settings.json` に追加してください。既存の `hooks` がある場合は、同じイベントの配列に要素を追加して、他の設定を残します。コマンド自体は設定ファイルを変更せず、音も鳴らしません。
 
 各イベントの意味:
 
@@ -188,33 +153,31 @@ WSL から `powershell.exe` を経由して Windows 側で再生・通知しま�
 
 ## Codex CLI への hook 設定方法
 
-`examples/codex-hooks-config.yaml` にサンプルを用意しています。Codex CLI の設定ファイル (`~/.codex/config.toml` など) に下記のように追記してください (パスは実環境に合わせる):
+macOS・WSL2・Linux では、リポジトリ直下で次のコマンドを実行します。
 
-```toml
-[hooks.on_task_complete]
-command = "node"
-args = ["/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs", "Stop"]
-
-[hooks.on_attention_required]
-command = "node"
-args = ["/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs", "Notification"]
-
-[hooks.on_subagent_complete]
-command = "node"
-args = ["/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs", "SubagentStop"]
-
-[hooks.on_user_approval]
-command = "node"
-args = ["/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs", "UserApproval"]
+```bash
+bash scripts/setup.sh --codex-hooks
 ```
 
-Codex CLI が単一 `notify` オプションしか持たない古いバージョンでは、シェル経由で呼び出してください:
+1. 表示された JSON を `~/.codex/hooks.json` に追加します。`CODEX_HOME` を指定している場合はその配下、信頼済みのプロジェクトだけで使う場合はプロジェクトの `.codex/hooks.json` が対象です。
+2. 既存の `hooks` がある場合は、各イベントの配列に新しい要素だけを追加します。既存の `notify` や別の設定ファイルで同じ通知を呼んでいると二重に鳴るので、登録先は1か所にします。
+3. Codex CLI を起動し、`/hooks` で追加したコマンドとパスを確認して信頼します。リポジトリを移動したときは再生成・再確認してください。
+
+| Codex のイベント | 通知のタイミング | `notify.mjs` の引数 | 同梱 WAV |
+|---|---|---|---|
+| `Stop` | 応答が完了したとき | `Stop --codex` | `done.wav` |
+| `PermissionRequest` | 操作の承認を求めるとき | `Notification --codex` | `attention.wav` |
+| `SubagentStop` | サブエージェントが完了したとき | `SubagentStop --codex` | `subagent_done.wav` |
+
+`--codex` を付けると標準出力に空の JSON オブジェクトを返します。通知だけを行い、承認・拒否や作業の継続を指示しません。承認待ちに専用フレーズを使う場合は `Notification --codex` を `UserApproval --codex` に変更してください。`UserApproval` に同梱 WAV はないため、音声にはリアルタイム合成が必要です。
+
+[設定サンプル](./examples/codex-hooks.json)を手で編集する場合は `/absolute/path/to/himari-code-notify` を実際のパスに置き換えます。旧サンプルの `on_task_complete` などは削除し、新しい設定に置き換えてください。詳しくは [Codex の hooks 仕様](https://developers.openai.com/codex/hooks/)を参照してください。
+
+`hooks.json` に対応していない旧版で完了通知だけを使う場合は、`~/.codex/config.toml` の先頭付近（最初のセクションより前）に次の設定を追加します。
 
 ```toml
-notify = ["bash", "-c", "node /absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs Stop"]
+notify = ["node", "/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs", "Stop"]
 ```
-
-設定キーの正確な名前は、利用している Codex CLI のバージョンのドキュメントを必ず確認してください。
 
 ---
 
@@ -279,7 +242,7 @@ Claude Code の `.claude/settings.json` からリアルタイム合成モード�
 
 ### VOICEVOX が起動していないとき
 
-リアルタイム合成モードを有効にしていても、VOICEVOX エンジンへの接続に失敗した場合は **自動的に同梱 WAV (`assets/*.wav`) にフォールバック** します。通知は常に出るので「VOICEVOX を落としたら何も鳴らない」ということは起きません。
+リアルタイム合成モードを有効にしていても、接続に失敗したり、不正なクエリや途中で切れた WAV が返ったりした場合は、**同梱 WAV にフォールバック**します。各リクエストの制限時間は10秒です。同梱音声がないイベントはデスクトップ通知のみになります。
 
 `ZUNDAMON_DEBUG=1` を付けて実行すると、フォールバックの理由が stderr に出ます。
 
@@ -374,11 +337,11 @@ sudo apt install pulseaudio-utils libnotify-bin   # or: alsa-utils
 |---|---|
 | `ZUNDAMON_USE_VOICEVOX` | `1` にするとリアルタイム合成モード。エンジンが落ちていれば自動で同梱 WAV にフォールバックします。 |
 | `ZUNDAMON_VOICEVOX_HOST` | VOICEVOX エンジンのホスト (既定 `http://127.0.0.1:50021`)。Docker 等に置くとき用。 |
-| `ZUNDAMON_SPEAKER_ID` | `phrases.json` が無い場合の話者 ID 上書き用。冥鳴ひまり以外を試すときに使えます (例: `14` 以外)。 |
+| `ZUNDAMON_SPEAKER_ID` | `phrases.json` が無い場合の話者 ID 上書き用 (0 以上の整数)。冥鳴ひまり以外を試すときに使えます (例: `14` 以外)。 |
 | `ZUNDAMON_ASSETS_DIR` | 同梱 WAV の探索先を別ディレクトリに切り替えます。 |
 | `ZUNDAMON_DEBUG` | `1` にすると実行経路・OS 判定・VOICEVOX リクエストの詳細を stderr に出します。 |
-| `ZUNDAMON_DRY_RUN` | `1` にすると実際の再生/通知をスキップします (主にテスト用)。 |
-| `ZUNDAMON_COOLDOWN_MS` | 同じイベントの連打を抑えるクールダウン (ミリ秒)。既定 `3000`。この時間内に同じイベントが再発火してもボイス/通知をスキップし、鳴り止まなくなるのを防ぎます。`0` で無効化。 |
+| `ZUNDAMON_DRY_RUN` | `1` にすると実際の再生/通知をスキップします (主にテスト用)。実際の通知とはクールダウンを分けています。リアルタイム合成を有効にした場合、合成リクエストは送信されます。 |
+| `ZUNDAMON_COOLDOWN_MS` | 同じユーザー・同じイベントの連打を抑えるクールダウン (0 以上の整数、ミリ秒)。既定 `3000`。この時間内に同じイベントが再発火してもボイス/通知をスキップし、鳴り止まなくなるのを防ぎます。`0` で無効化。 |
 
 ---
 
@@ -400,7 +363,11 @@ node scripts/test.mjs
 - `phrases.json` が壊れていても警告を出してデフォルトで動く
 - `ZUNDAMON_SPEAKER_ID` が `phrases.json` で上書きされる優先順位
 - UserApproval が論理イベントとして同梱 WAV なしでも `exit 0`
-- stdin が空でも hook が落ちない
+- 引数や stdin が空でも hook が落ちない
+- 同時起動時に1件だけ通知し、クールダウン期限後は再び通知する
+- 模擬サーバーで合成成功・不正応答・一時ファイルの削除を検証する
+- Bash と curl がある場合は、音声生成に失敗しても既存の3本が残ることを一時ディレクトリで確認する
+- Bash がある場合は、空白や記号を含むパスで生成した Claude Code / Codex CLI の設定を実行する
 
 ---
 
@@ -415,7 +382,7 @@ node scripts/test.mjs
 # 2. スクリプト実行
 bash scripts/generate-voices.sh
 
-# 3. assets/*.wav が上書きされる
+# 3. 3本すべての合成と WAV ヘッダーの確認が済んでから assets/ の各ファイルを置換
 ```
 
 スピーカーやフレーズを変えたい場合は環境変数で上書きできます:
@@ -464,7 +431,7 @@ export PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
 
 ### WSL: wslpath が存在しない
 
-WSL1 では `wslpath` が使えない、あるいは古い構成だと動作が異なる場合があります。本リポジトリは WSL2 前提です。WSL2 へ移行するか、環境変数 `ZUNDAMON_ASSETS_DIR` に **Windows 形式のパス (`C:\...`)** を設定する回避策が使えます。
+WSL1 では `wslpath` が使えない、あるいは古い構成だと動作が異なる場合があります。本リポジトリは WSL2 前提です。WSL2 で `wslpath -w "$PWD/assets/done.wav"` が使えることを確認してください。音声の場所を変更する場合は、`ZUNDAMON_ASSETS_DIR` に WSL から読み取れるパスを指定します。
 
 ### Linux: 音が鳴らない / 通知が出ない (experimental)
 
@@ -519,7 +486,13 @@ ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
 
 再配布・利用にあたっては、各公式規約に従ってください。詳細は [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) を参照してください。
 
-本リポジトリは [zundamon-code-notify](https://github.com/) の fork です。コードベースの設計・実装は上流のものを継承しています。
+本リポジトリは [zundamon-code-notify](https://github.com/kurpsaki/zundamon-code-notify) の fork です。コードベースの設計・実装は上流のものを継承しています。
+
+### コードへの貢献
+
+- [Codex](https://github.com/codex) — フック設定、重複通知の抑制、音声生成とテストの改善
+
+[GitHub で貢献者一覧を見る](https://github.com/kurpsaki/himari-code-notify/graphs/contributors)
 
 ---
 
@@ -540,70 +513,6 @@ VOICEVOX および冥鳴ひまりの利用規約は更新される可能性が�
 - 冥鳴ひまり利用規約: https://www.meimeihimari.com/terms-of-use
 
 公序良俗に反する用途、政治・宗教活動、情報商材、虚偽情報の拡散、反社会的勢力との関与など、各規約で禁止されている用途では **絶対に使用しないでください**。
-
----
-
-## Examples
-
-### Claude Code 用設定
-
-```jsonc
-{
-  "hooks": {
-    "Stop": [
-      {
-        "type": "command",
-        "command": "ZUNDAMON_USE_VOICEVOX=1 node \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify.mjs\" Stop"
-      }
-    ],
-    "Notification": [
-      {
-        "type": "command",
-        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify.mjs\" Notification"
-      }
-    ],
-    "SubagentStop": [
-      {
-        "type": "command",
-        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify.mjs\" SubagentStop"
-      }
-    ],
-    "UserApproval": [
-      {
-        "type": "command",
-        "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify.mjs\" UserApproval"
-      }
-    ]
-  }
-}
-```
-
-### Codex CLI 用設定
-
-```jsonc
-{
-  "hooks": {
-    "Stop": [
-      {
-        "type": "command",
-        "command": "node \"/absolute/path/to/.claude/hooks/notify.mjs\" Stop"
-      }
-    ],
-    "Notification": [
-      {
-        "type": "command",
-        "command": "node \"/absolute/path/to/.claude/hooks/notify.mjs\" Notification"
-      }
-    ],
-    "UserApproval": [
-      {
-        "type": "command",
-        "command": "node \"/absolute/path/to/.claude/hooks/notify.mjs\" UserApproval"
-      }
-    ]
-  }
-}
-```
 
 ---
 
