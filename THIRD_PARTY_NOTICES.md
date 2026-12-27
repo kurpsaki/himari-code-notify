@@ -90,28 +90,45 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 ---
 
-## 6. Audio Assets (Intro Video)
+## 6. 紹介動画
 
-`assets/himari-code-notify-intro.mp4` のイントロ動画では、以下の音源を使用しています。
+`assets/himari-code-notify-intro.mp4` と `assets/himari-code-notify-intro-poster.jpg` では、以下の素材とツールを使用しています。
 
-### Sound Effects & BGM — Mixkit
+### 声 — VOICEVOX:冥鳴ひまり
 
-[Mixkit](https://mixkit.co/) の素材を [Mixkit Free License](https://mixkit.co/license/) のもとで使用しています。帰属表記は不要ですが、透明性のために記載します。
-
-| ファイル | 素材名 |
-|---------|--------|
-| sparkle.mp3 | Fairy magic sparkle |
-| ding.mp3 | Achievement bell |
-| bell.mp3 | Attention bell |
-| pop.mp3 | Positive notification |
-| swoosh.mp3 | Swoosh transition |
-| typing.mp3 | Computer keyboard typing |
-| outro.mp3 | Melodic outro |
-| bgm.mp3 | Cyberpunk City |
-
-### ナレーション音声 — VOICEVOX:冥鳴ひまり
-
-イントロ動画のナレーションは [VOICEVOX](https://voicevox.hiroshiba.jp/) の 冥鳴ひまり（speaker ID: 14）で生成しました。
+動画で流れる声は、同梱の `assets/attention.wav` と `assets/done.wav` です。動画の再利用にも、上記「1. VOICEVOX」と「2. VOICEVOX:冥鳴ひまり」の規約が適用されます。
 
 クレジット表記: `VOICEVOX:冥鳴ひまり`  
 利用規約: https://www.meimeihimari.com/terms-of-use
+
+### 街並み — 国土交通省 PLATEAU
+
+国土交通省 PLATEAU「3D都市モデル」（東京都中央区・江東区、2025年度）（https://www.mlit.go.jp/plateau/ ）を加工して作成しました。
+
+- 利用条件: [PLATEAU サイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)
+- 夜の色や窓明かりは加工で加えたものです。橋、山、空、車は独自に作成しました。実際の景観とは異なり、国土交通省が作成したものではありません。
+
+### キャラクターの絵
+
+冥鳴ひまりのイラストは画像生成 AI で作成したものです。冥鳴ひまり公式の立ち絵素材ではありません。
+
+### 家具・小物・質感 — Poly Haven
+
+[Poly Haven](https://polyhaven.com/) の 3D モデルとテクスチャを [CC0](https://polyhaven.com/license) のもとで使用しています。帰属表記は不要ですが、透明性のために記載します。
+
+### 効果音と音楽
+
+効果音と音楽は、手元の PC で動かした生成 AI で作成しました。
+
+| 用途 | 使用したモデル |
+|------|----------------|
+| 効果音 | [MOSS-SoundEffect v2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0)（Apache-2.0） |
+| 音楽 | ACE Music V1 Flash |
+
+### 制作に使用した主なツール
+
+以下は制作時に使用したもので、本リポジトリには同梱していません。
+
+- 映像: Blender、OpenCV、Real-ESRGAN、HyperFrames、FFmpeg
+- 音: pedalboard、Dragonfly Reverb
+- ガラスの曇りと波紋の表現は [glsl-studies](https://github.com/gokayfem/glsl-studies)（MIT）を参考にしました。

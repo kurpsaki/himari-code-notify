@@ -14,7 +14,7 @@
 
 [![冥鳴ひまりの音声通知を紹介する動画](./assets/himari-code-notify-intro-poster.jpg)][intro]
 
-[紹介動画をダウンロード（MP4・35秒・約10 MB・音声あり）][intro] — VOICEVOX:冥鳴ひまり
+[紹介動画をダウンロード（MP4・42秒・約10 MB・音声あり）][intro] — VOICEVOX:冥鳴ひまり
 
 [intro]: ./assets/himari-code-notify-intro.mp4?raw=true
 
@@ -485,6 +485,8 @@ ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
 
 - VOICEVOX: https://voicevox.hiroshiba.jp/
 - 冥鳴ひまり: https://www.meimeihimari.com/
+
+紹介動画の街並みは、国土交通省 PLATEAU「3D都市モデル」（東京都中央区・江東区、2025年度）（https://www.mlit.go.jp/plateau/ ）を加工して作成しました。
 
 再配布・利用にあたっては、各公式規約に従ってください。詳細は [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) を参照してください。
 
