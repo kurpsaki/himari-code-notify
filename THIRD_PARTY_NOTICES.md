@@ -90,9 +90,9 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 ---
 
-## 6. 紹介動画
+## 6. 紹介動画とバナー
 
-`assets/himari-code-notify-intro.mp4` と `assets/himari-code-notify-intro-poster.jpg` では、以下の素材とツールを使用しています。
+`assets/himari-code-notify-intro.mp4`、`assets/himari-code-notify-intro-poster.jpg`、`assets/banner.webp` では、以下の素材とツールを使用しています。
 
 ### 声 — VOICEVOX:冥鳴ひまり
 
@@ -110,7 +110,7 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 ### キャラクターの絵
 
-冥鳴ひまりのイラストは画像生成 AI で作成したものです。冥鳴ひまり公式の立ち絵素材ではありません。
+動画とバナーの冥鳴ひまりのイラストは、画像生成 AI で作成したものです。冥鳴ひまり公式の立ち絵素材ではありません。
 
 ### 家具・小物・質感 — Poly Haven
 
