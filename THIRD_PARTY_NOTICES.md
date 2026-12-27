@@ -94,14 +94,14 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 `assets/himari-code-notify-intro.mp4`、`assets/himari-code-notify-intro-poster.jpg`、`assets/banner.webp` では、以下の素材とツールを使用しています。
 
-### 声 — VOICEVOX:冥鳴ひまり
+### 声（VOICEVOX:冥鳴ひまり）
 
 動画で流れる声は、同梱の `assets/attention.wav` と `assets/done.wav` です。動画の再利用にも、上記「1. VOICEVOX」と「2. VOICEVOX:冥鳴ひまり」の規約が適用されます。
 
 クレジット表記: `VOICEVOX:冥鳴ひまり`  
 利用規約: https://www.meimeihimari.com/terms-of-use
 
-### 街並み — 国土交通省 PLATEAU
+### 街並み（国土交通省 PLATEAU）
 
 国土交通省 PLATEAU「3D都市モデル」（東京都中央区・江東区、2025年度）（https://www.mlit.go.jp/plateau/ ）を加工して作成しました。
 
@@ -112,9 +112,9 @@ VOICEVOX 利用規約および冥鳴ひまり利用規約は、以下のよう�
 
 動画とバナーの冥鳴ひまりのイラストは、画像生成 AI で作成したものです。冥鳴ひまり公式の立ち絵素材ではありません。
 
-### 家具・小物・質感 — Poly Haven
+### 家具・小物・質感（Poly Haven）
 
-[Poly Haven](https://polyhaven.com/) の 3D モデルとテクスチャを [CC0](https://polyhaven.com/license) のもとで使用しています。帰属表記は不要ですが、透明性のために記載します。
+[Poly Haven](https://polyhaven.com/) の 3D モデルとテクスチャを [CC0](https://polyhaven.com/license) のもとで使用しています。クレジット表記は不要な素材ですが、出どころとして書いておきます。
 
 ### 効果音と音楽
 

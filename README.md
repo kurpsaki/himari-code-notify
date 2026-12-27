@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="assets/banner.webp" alt="himari-code-notify — 「作業が完了したわ。」 VOICEVOX:冥鳴ひまり" width="100%">
+  <img src="assets/banner.webp" alt="himari-code-notify 「作業が完了したわ。」 VOICEVOX:冥鳴ひまり" width="100%">
 </p>
 
 <p align="center">
-  Claude Code / OpenAI Codex CLI の作業が終わったら、<b>冥鳴ひまりの声で知らせてくれる</b>通知 hook。
+  Claude Code / OpenAI Codex CLI の作業が終わると、冥鳴ひまりが声で教えてくれます。
 </p>
 
 <p align="center">
@@ -21,9 +21,9 @@
   </a>
 </p>
 
-<p align="center"><sub><a href="./assets/himari-code-notify-intro.mp4?raw=true">紹介動画をダウンロード</a>（MP4・42秒・約10 MB・音声あり）— VOICEVOX:冥鳴ひまり</sub></p>
+<p align="center"><sub><a href="./assets/himari-code-notify-intro.mp4?raw=true">紹介動画をダウンロード</a>（MP4・42秒・約10 MB・音声あり） VOICEVOX:冥鳴ひまり</sub></p>
 
-長時間のビルドや LLM の生成中に別の作業をしていても、声とデスクトップ通知で完了に気づけます。
+AI に作業を任せて席を立つと、終わったのに気づかず放置しがちです。声とデスクトップ通知が出るので、画面を見ていなくても分かります。
 
 ## ひまりが知らせてくれること
 
@@ -33,9 +33,7 @@
 | **確認が必要よ。** | <img src="assets/wave-attention.svg" alt="attention.wav の波形" width="200"> | 権限許可などの確認が必要 | `Notification` |
 | **サブタスクが完了したわ。** | <img src="assets/wave-subagent-done.svg" alt="subagent_done.wav の波形" width="200"> | サブエージェントが完了した | `SubagentStop` |
 
-- **すぐ鳴る** — 音声ファイルを同梱。API キーも外部 npm パッケージも要りません。
-- **ひとつのスクリプトで両対応** — Claude Code と Codex CLI の hook から、同じ `notify.mjs` を呼ぶだけです。
-- **セリフを変えられる** — [VOICEVOX](https://voicevox.hiroshiba.jp/) を起動しておけば、好きな言葉をその場で合成して話します。
+音声ファイルは同梱しているので、API キーや npm パッケージを用意しなくても鳴ります。別のセリフを言わせたいときは、[VOICEVOX](https://voicevox.hiroshiba.jp/) と連携させれば、その場で合成できます。
 
 ## 導入
 
@@ -47,13 +45,13 @@ cd himari-code-notify
 bash scripts/setup.sh
 ```
 
-途中で音声テストが鳴ります。もう一度確かめるときは、次を実行してください。
+`setup.sh` の途中で一度声が鳴ります。もう一度聞きたいときは次のコマンドです。
 
 ```bash
 ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
 ```
 
-声が出たら、使うツールの設定に進みます: [Claude Code](#claude-code-の設定) ／ [Codex CLI](#codex-cli-の設定)
+声が出たら、[Claude Code](#claude-code-の設定) か [Codex CLI](#codex-cli-の設定) の設定に進んでください。
 
 <details>
 <summary><b>macOS: 初回だけ通知の許可が必要です</b></summary>
@@ -75,7 +73,7 @@ WSL から `powershell.exe` を経由して Windows 側で再生・通知しま�
 <details>
 <summary><b>Linux（experimental）: 必要なパッケージ</b></summary>
 
-Linux ネイティブは実験的に対応しています。
+Linux への対応はまだ実験段階です。
 
 - **再生**: `paplay` (PulseAudio/PipeWire) → `aplay` (ALSA) の順に試し、見つかったものを使います。
 - **通知**: `notify-send` (libnotify) を使います。
@@ -148,7 +146,7 @@ notify = ["node", "/absolute/path/to/himari-code-notify/.claude/hooks/notify.mjs
 
 ### VOICEVOX でリアルタイムに話す
 
-同梱 WAV を差し替える代わりに、VOICEVOX エンジンを起動しておいて **話すたびに合成** することもできます。フレーズを変えたい・複数種類のフレーズをランダムにしたい、などの拡張がしやすくなります。
+VOICEVOX エンジンを起動しておくと、同梱の WAV を使わず、話すたびに合成できます。セリフを変えたいときはこちらが手軽です。
 
 1. [VOICEVOX 公式サイト](https://voicevox.hiroshiba.jp/) から VOICEVOX エディタ or 単体エンジンをインストールして起動 (デフォルト: `http://127.0.0.1:50021`)
 2. `ZUNDAMON_USE_VOICEVOX=1` を付けて Claude Code / Codex CLI から hook を走らせる
@@ -158,7 +156,7 @@ ZUNDAMON_USE_VOICEVOX=1 ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
 ```
 
 > [!TIP]
-> VOICEVOX に接続できないときは、自動で同梱 WAV に切り替わります。VOICEVOX を落としていても、同梱 WAV のあるイベントはそのまま鳴ります。
+> VOICEVOX を起動し忘れていても、同梱 WAV のあるイベントはそちらで鳴ります。
 
 <details>
 <summary><b>Claude Code の設定例</b></summary>
@@ -324,7 +322,7 @@ VOICEVOX エンジン本体は同梱していません。[VOICEVOX 公式](https
 
 ## 困ったとき
 
-まず `ZUNDAMON_DEBUG=1` を付けて実行してください。実行経路や失敗の理由が stderr に出ます。
+まず `ZUNDAMON_DEBUG=1` を付けて実行してみてください。どこで失敗したかが stderr に出ます。
 
 ```bash
 ZUNDAMON_DEBUG=1 node .claude/hooks/notify.mjs Stop
@@ -399,7 +397,7 @@ SSH 越しで X / Wayland セッションが無い場合は、そもそも通知
 
 ## セキュリティ上の注意
 
-通常の個人利用では問題になりませんが、マルチユーザー環境や共有開発サーバーで使う場合は以下を確認してください。
+自分の PC で使う分には気にしなくて大丈夫です。共有サーバーなど、他の人も使う環境では次の点を確認してください。
 
 > [!WARNING]
 > `ZUNDAMON_VOICEVOX_HOST` を localhost 以外に向けると、読み上げるフレーズが**プレーンな HTTP** でそのホストへ送られます。社内情報や機密を含むフレーズを設定したまま、外部ホストへ向けないでください。
@@ -494,7 +492,7 @@ himari-code-notify/
 
 ### コードへの貢献
 
-- [Codex](https://github.com/codex) — フック設定、重複通知の抑制、音声生成とテストの改善
+- [Codex](https://github.com/codex): フック設定、重複通知の抑制、音声生成とテストの改善
 
 [GitHub で貢献者一覧を見る](https://github.com/kurpsaki/himari-code-notify/graphs/contributors)
 
