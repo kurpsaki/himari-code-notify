@@ -193,6 +193,24 @@ async function testVoicevoxResponses() {
       }
     });
 
+    await test('Worker removes the temporary WAV even when playback command is missing', async () => {
+      const emptyBin = mkdtempSync(path.join(testRoot, 'empty-bin-'));
+      const tmp2 = mkdtempSync(path.join(testRoot, 'voicevox-worker-'));
+      const env2 = {
+        ...env, TMPDIR: tmp2, TEMP: tmp2, TMP: tmp2,
+        ZUNDAMON_DRY_RUN: '0', ZUNDAMON_COOLDOWN_MS: '0', PATH: emptyBin,
+      };
+      requests.length = 0;
+      audioQuery = '{"speedScale":1}';
+      synthesis = () => wav;
+      await runFile(process.execPath, [notifyScript, 'Notification'], { env: env2, timeout: 15000 });
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline && readdirSync(tmp2).length > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assert.deepEqual(readdirSync(tmp2), []);
+    });
+
     if (process.platform !== 'win32' && spawnSync('bash', ['-c', 'command -v curl']).status === 0) {
       await test('Voice generation preserves all three originals if the last WAV is invalid', async () => {
         const scripts = path.join(tmp, 'scripts');
@@ -673,7 +691,8 @@ async function main() {
         writeFileSync(p, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
       };
       // afplay の再生時間 (2 秒) を hook が待たないことを確かめる。
-      stub('afplay', 'sleep 2; printf "afplay %s\\n" "$*" >> "$HIMARI_TEST_LOG"');
+      // PATH をスタブ用に絞るため、sleep は絶対パスで呼ぶ。
+      stub('afplay', '/bin/sleep 2 && printf "afplay %s\\n" "$*" >> "$HIMARI_TEST_LOG"');
       stub('osascript', 'printf "osascript %s\\n" "$*" >> "$HIMARI_TEST_LOG"');
       const env = {
         ...baseEnv, ...cooldownEnv(), ZUNDAMON_DRY_RUN: '0',

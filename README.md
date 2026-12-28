@@ -109,7 +109,7 @@ bash scripts/setup.sh --claude-hooks
 
 `UserApproval`（「許可が必要よ。」）というイベントもあります。同梱 WAV を持たない論理イベントで、`notify.mjs UserApproval` を直接呼び出すか、Codex CLI から使います。Claude Code の `settings.json` の hook キーとしては現在使えません。
 
-`notify.mjs` は音声の再生と通知を切り離して起動し、hook 自体は再生完了を待たずに終了します。エージェントの応答完了が音声の長さだけ遅れることはありません。短時間に同じイベントが続いた場合は、クールダウンで重なりを抑えます。
+`notify.mjs` は音声の再生と通知を切り離した worker プロセスで実行し、hook 自体は worker の起動だけ待って終了します。エージェントの応答完了が音声の長さだけ遅れることはありません。再生・通知コマンドは worker 内で 15 秒（通知は 5〜10 秒）の上限を持ち、VOICEVOX の一時 WAV は再生後に worker が削除します。短時間に同じイベントが続いた場合は、クールダウンで重なりを抑えます。
 
 ## Codex CLI の設定
 
@@ -378,7 +378,7 @@ WSL1 では `wslpath` が使えない、あるいは古い構成だと動作が�
 <details>
 <summary><b>Linux: 音が鳴らない / 通知が出ない</b></summary>
 
-`ZUNDAMON_DEBUG=1` を付けて実行し、どのコマンドが無かったかを確認してください。`paplay` / `aplay` / `notify-send` が全滅している場合はパッケージを追加してください:
+再生・通知は hook 終了後の worker プロセスで動くため、`ZUNDAMON_DEBUG=1` の stderr には再生コマンドの失敗が出ません。`command -v paplay` / `command -v aplay` / `command -v notify-send` でどのコマンドがあるか確認してください。`paplay` / `aplay` / `notify-send` が全滅している場合はパッケージを追加してください:
 
 ```bash
 sudo apt install pulseaudio-utils libnotify-bin   # or: alsa-utils
