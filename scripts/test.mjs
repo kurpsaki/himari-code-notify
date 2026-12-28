@@ -662,6 +662,40 @@ async function main() {
     });
   }
 
+  if (process.platform === 'darwin') {
+    await test('Hook returns before playback finishes; detached player still runs', async () => {
+      const dir = mkdtempSync(path.join(testRoot, 'stub-'));
+      const bin = path.join(dir, 'bin');
+      const logFile = path.join(dir, 'log');
+      mkdirSync(bin);
+      const stub = (name, body) => {
+        const p = path.join(bin, name);
+        writeFileSync(p, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      };
+      // afplay の再生時間 (2 秒) を hook が待たないことを確かめる。
+      stub('afplay', 'sleep 2; printf "afplay %s\\n" "$*" >> "$HIMARI_TEST_LOG"');
+      stub('osascript', 'printf "osascript %s\\n" "$*" >> "$HIMARI_TEST_LOG"');
+      const env = {
+        ...baseEnv, ...cooldownEnv(), ZUNDAMON_DRY_RUN: '0',
+        PATH: bin, HIMARI_TEST_LOG: logFile,
+      };
+      const started = Date.now();
+      const r = runNotify('Stop', env);
+      const elapsed = Date.now() - started;
+      assertEqual(r.status, 0, 'exit code');
+      assert.ok(elapsed < 1500, `hook should not wait for audio (took ${elapsed}ms)`);
+      let content = '';
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        try { content = readFileSync(logFile, 'utf8'); } catch {}
+        if (content.includes('afplay ') && content.includes('osascript ')) break;
+        await new Promise((res) => setTimeout(res, 100));
+      }
+      assertIncludes(content, 'afplay ', 'detached afplay ran');
+      assertIncludes(content, 'osascript ', 'detached osascript ran');
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // サマリ
   // ---------------------------------------------------------------------------

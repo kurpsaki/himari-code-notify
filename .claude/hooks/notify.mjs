@@ -34,7 +34,7 @@
 // hook は絶対に落ちない。どんな例外が出ても exit 0 で終わる。
 // =============================================================================
 
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { promisify } from 'node:util';
 import {
@@ -203,6 +203,27 @@ function escapeAppleScript(s) {
 /** PowerShell シングルクォート文字列用のエスケープ */
 function escapePSSingleQuoted(s) {
   return String(s).replace(/'/g, "''");
+}
+
+/**
+ * 再生・通知を親から切り離して起動する。
+ * hook は音声の再生時間だけ待たずに終われる。detached + stdio:ignore + unref で
+ * hook プロセスが exit しても子プロセスは鳴り続ける。
+ */
+function spawnDetached(command, args) {
+  try {
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.on('error', (e) => logDebug(`${command} spawn failed: ${e.message}`));
+    child.unref();
+    return true;
+  } catch (e) {
+    logDebug(`${command} spawn failed: ${e.message}`);
+    return false;
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -521,23 +542,23 @@ function cleanupTempFile(filePath) {
 // macOS 向け実装
 // -----------------------------------------------------------------------------
 
-async function playMac(audioPath) {
-  try {
-    await execFileAsync('afplay', [audioPath], { timeout: 15000 });
-  } catch (e) {
-    logDebug(`afplay failed: ${e.message}`);
-  }
+function playMac(audioPath, cleanupDir) {
+  if (!cleanupDir) return spawnDetached('afplay', [audioPath]);
+  // VOICEVOX の一時 WAV は再生完了後に削除する。hook を待たせないよう子プロセス側で行う。
+  return spawnDetached('/bin/sh', [
+    '-c',
+    'afplay "$1"; rc=$?; rm -rf "$2"; exit $rc',
+    'himari-notify',
+    audioPath,
+    cleanupDir,
+  ]);
 }
 
-async function notifyMac(message) {
-  try {
-    const script =
-      `display notification "${escapeAppleScript(message)}" ` +
-      `with title "${escapeAppleScript(NOTIFICATION_TITLE)}"`;
-    await execFileAsync('osascript', ['-e', script], { timeout: 5000 });
-  } catch (e) {
-    logDebug(`osascript failed: ${e.message}`);
-  }
+function notifyMac(message) {
+  const script =
+    `display notification "${escapeAppleScript(message)}" ` +
+    `with title "${escapeAppleScript(NOTIFICATION_TITLE)}"`;
+  spawnDetached('osascript', ['-e', script]);
 }
 
 // -----------------------------------------------------------------------------
@@ -545,31 +566,34 @@ async function notifyMac(message) {
 // -----------------------------------------------------------------------------
 
 /**
- * WSL から powershell.exe を叩いて WAV を再生する。
- * System.Media.SoundPlayer.PlaySync() で再生完了までブロック。
+ * WSL から powershell.exe を切り離して WAV を再生する。
+ * System.Media.SoundPlayer.PlaySync() で再生完了までブロックするのは子プロセス側。
  */
-async function playWindowsFromWSL(audioPath) {
+async function playWindowsFromWSL(audioPath, cleanupDir) {
   let winPath = audioPath;
   if (audioPath.startsWith('/')) {
     const converted = await wslToWindowsPath(audioPath);
     if (!converted) {
       logDebug('wslpath conversion failed, skipping audio');
-      return;
+      return false;
     }
     winPath = converted;
+  }
+  let cleanup = '';
+  if (cleanupDir) {
+    const winDir = await wslToWindowsPath(cleanupDir);
+    if (!winDir) {
+      logDebug('wslpath conversion failed for temp dir, skipping audio');
+      return false;
+    }
+    cleanup = `; Remove-Item -LiteralPath '${escapePSSingleQuoted(winDir)}' -Recurse -Force`;
   }
   const safePath = escapePSSingleQuoted(winPath);
   const ps =
     `$ErrorActionPreference='SilentlyContinue'; ` +
     `$p = New-Object System.Media.SoundPlayer '${safePath}'; ` +
-    `$p.PlaySync();`;
-  try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 15000,
-    });
-  } catch (e) {
-    logDebug(`powershell play failed: ${e.message}`);
-  }
+    `$p.PlaySync()${cleanup};`;
+  return spawnDetached('powershell.exe', ['-NoProfile', '-Command', ps]);
 }
 
 /**
@@ -593,31 +617,21 @@ async function notifyWindowsFromWSL(message) {
     `Start-Sleep -Milliseconds 4500;`,
     `$balloon.Dispose();`,
   ].join(' ');
-  try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 10000,
-    });
-  } catch (e) {
-    logDebug(`powershell notify failed: ${e.message}`);
-  }
+  spawnDetached('powershell.exe', ['-NoProfile', '-Command', ps]);
 }
 
 // -----------------------------------------------------------------------------
 // Windows ネイティブ (cmd / PowerShell から直接 node を呼んだ場合)
 // -----------------------------------------------------------------------------
 
-async function playWindowsNative(audioPath) {
-  const safePath = escapePSSingleQuoted(audioPath);
+function playWindowsNative(audioPath, cleanupDir) {
+  const cleanup = cleanupDir
+    ? `; Remove-Item -LiteralPath '${escapePSSingleQuoted(cleanupDir)}' -Recurse -Force`
+    : '';
   const ps =
     `$ErrorActionPreference='SilentlyContinue'; ` +
-    `$p = New-Object System.Media.SoundPlayer '${safePath}'; $p.PlaySync();`;
-  try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 15000,
-    });
-  } catch (e) {
-    logDebug(`powershell play (native) failed: ${e.message}`);
-  }
+    `$p = New-Object System.Media.SoundPlayer '${escapePSSingleQuoted(audioPath)}'; $p.PlaySync()${cleanup};`;
+  return spawnDetached('powershell.exe', ['-NoProfile', '-Command', ps]);
 }
 
 async function notifyWindowsNative(message) {
@@ -632,37 +646,17 @@ async function notifyWindowsNative(message) {
  * 再生: paplay (PulseAudio/PipeWire) → aplay (ALSA) の順に試す。
  *      どれも存在しない場合はデバッグログを出して諦める (exit 0 は維持)。
  */
-async function playLinux(audioPath) {
-  const candidates = ['paplay', 'aplay'];
-  for (const cmd of candidates) {
-    try {
-      await execFileAsync(cmd, [audioPath], { timeout: 15000 });
-      logDebug(`${cmd} playback OK`);
-      return;
-    } catch (e) {
-      // ENOENT = コマンドが存在しない。次の候補を試す。
-      logDebug(`${cmd} failed: ${e.message}`);
-    }
-  }
-  logDebug(
-    `No Linux audio player available (tried: ${candidates.join(', ')}). ` +
-      `Install 'pulseaudio-utils' or 'alsa-utils'.`
-  );
+function playLinux(audioPath, cleanupDir) {
+  const script =
+    'if command -v paplay >/dev/null 2>&1; then paplay "$1" || aplay "$1"; ' +
+    'elif command -v aplay >/dev/null 2>&1; then aplay "$1"; fi; ' +
+    'if [ -n "$2" ]; then rm -rf "$2"; fi; exit 0';
+  return spawnDetached('/bin/sh', ['-c', script, 'himari-notify', audioPath, cleanupDir || '']);
 }
 
 /** 通知: notify-send を使う。無ければ諦める。 */
-async function notifyLinux(message) {
-  try {
-    await execFileAsync('notify-send', [NOTIFICATION_TITLE, message], {
-      timeout: 5000,
-    });
-    logDebug('notify-send OK');
-  } catch (e) {
-    logDebug(
-      `notify-send failed or not installed: ${e.message}. ` +
-        `Install 'libnotify-bin' to enable Linux desktop notifications.`
-    );
-  }
+function notifyLinux(message) {
+  spawnDetached('notify-send', [NOTIFICATION_TITLE, message]);
 }
 
 // -----------------------------------------------------------------------------
@@ -743,34 +737,38 @@ async function main() {
 
   if (dryRun) {
     logDebug('dry-run: skipping playback and notification');
-  } else {
-    const tasks = [];
-    switch (platform) {
-      case 'macos':
-        if (audioPath) tasks.push(playMac(audioPath));
-        tasks.push(notifyMac(phrase));
-        break;
-      case 'wsl':
-        if (audioPath) tasks.push(playWindowsFromWSL(audioPath));
-        tasks.push(notifyWindowsFromWSL(phrase));
-        break;
-      case 'windows':
-        if (audioPath) tasks.push(playWindowsNative(audioPath));
-        tasks.push(notifyWindowsNative(phrase));
-        break;
-      case 'linux':
-        if (audioPath) tasks.push(playLinux(audioPath));
-        tasks.push(notifyLinux(phrase));
-        break;
-      default:
-        logDebug(`unsupported platform: ${platform}`);
-    }
-    // 再生と通知を並列実行。どれかが失敗しても全体は落とさない。
-    await Promise.allSettled(tasks);
+    if (tempFile) cleanupTempFile(tempFile);
+    return;
+  }
+
+  // 再生・通知は切り離して起動し、hook 本体は音の長さだけ待たない。
+  // VOICEVOX の一時ファイルは再生完了後に子プロセスが削除する。
+  const cleanupDir = tempFile ? path.dirname(tempFile) : null;
+  let playSpawned = false;
+  switch (platform) {
+    case 'macos':
+      if (audioPath) playSpawned = playMac(audioPath, cleanupDir);
+      notifyMac(phrase);
+      break;
+    case 'wsl':
+      if (audioPath) playSpawned = await playWindowsFromWSL(audioPath, cleanupDir);
+      await notifyWindowsFromWSL(phrase);
+      break;
+    case 'windows':
+      if (audioPath) playSpawned = playWindowsNative(audioPath, cleanupDir);
+      await notifyWindowsNative(phrase);
+      break;
+    case 'linux':
+      if (audioPath) playSpawned = playLinux(audioPath, cleanupDir);
+      notifyLinux(phrase);
+      break;
+    default:
+      logDebug(`unsupported platform: ${platform}`);
   }
 
   // ---- 5. 一時ファイルの後始末 ----
-  if (tempFile) {
+  // 再生子プロセスへ後始末を渡せなかった場合だけ、ここで即時削除する。
+  if (tempFile && !playSpawned) {
     cleanupTempFile(tempFile);
   }
 }

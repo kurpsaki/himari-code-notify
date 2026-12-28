@@ -109,6 +109,8 @@ bash scripts/setup.sh --claude-hooks
 
 `UserApproval`（「許可が必要よ。」）というイベントもあります。同梱 WAV を持たない論理イベントで、`notify.mjs UserApproval` を直接呼び出すか、Codex CLI から使います。Claude Code の `settings.json` の hook キーとしては現在使えません。
 
+`notify.mjs` は音声の再生と通知を切り離して起動し、hook 自体は再生完了を待たずに終了します。エージェントの応答完了が音声の長さだけ遅れることはありません。短時間に同じイベントが続いた場合は、クールダウンで重なりを抑えます。
+
 ## Codex CLI の設定
 
 macOS・WSL2・Linux では、リポジトリ直下で次のコマンドを実行します。
