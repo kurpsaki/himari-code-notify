@@ -588,8 +588,15 @@ async function notifyMac(message) {
 }
 
 // -----------------------------------------------------------------------------
-// Windows (WSL2) 向け実装
+// Windows / WSL2 向け実装
 // -----------------------------------------------------------------------------
+
+function runHiddenPowerShell(script, timeout) {
+  // windowsHide は Windows での起動時に効く。WSL2 からも PowerShell 側で非表示を指定する。
+  return execFileAsync('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script,
+  ], { windowsHide: true, timeout });
+}
 
 /**
  * WSL から powershell.exe を叩いて WAV を再生する。
@@ -611,9 +618,7 @@ async function playWindowsFromWSL(audioPath) {
     `$p = New-Object System.Media.SoundPlayer '${safePath}'; ` +
     `$p.PlaySync();`;
   try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 15000,
-    });
+    await runHiddenPowerShell(ps, 15000);
   } catch (e) {
     logDebug(`powershell play failed: ${e.message}`);
   }
@@ -641,9 +646,7 @@ async function notifyWindowsFromWSL(message) {
     `$balloon.Dispose();`,
   ].join(' ');
   try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 10000,
-    });
+    await runHiddenPowerShell(ps, 10000);
   } catch (e) {
     logDebug(`powershell notify failed: ${e.message}`);
   }
@@ -659,9 +662,7 @@ async function playWindowsNative(audioPath) {
     `$ErrorActionPreference='SilentlyContinue'; ` +
     `$p = New-Object System.Media.SoundPlayer '${safePath}'; $p.PlaySync();`;
   try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-Command', ps], {
-      timeout: 15000,
-    });
+    await runHiddenPowerShell(ps, 15000);
   } catch (e) {
     logDebug(`powershell play (native) failed: ${e.message}`);
   }
