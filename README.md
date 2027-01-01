@@ -16,12 +16,12 @@
 </p>
 
 <p align="center">
-  <a href="./assets/himari-code-notify-intro.mp4?raw=true">
-    <img src="./assets/himari-code-notify-intro-poster.jpg" alt="冥鳴ひまりの音声通知を紹介する動画" width="100%">
+  <a href="https://kurpsaki.github.io/himari-code-notify/himari-code-notify-intro.mp4">
+    <img src="./assets/himari-code-notify-intro-poster.jpg" alt="冥鳴ひまりの音声通知を紹介する動画を再生" width="100%">
   </a>
 </p>
 
-<p align="center"><sub><a href="./assets/himari-code-notify-intro.mp4?raw=true">紹介動画をダウンロード</a>（MP4・42秒・約10 MB・音声あり） VOICEVOX:冥鳴ひまり</sub></p>
+<p align="center"><sub><a href="https://kurpsaki.github.io/himari-code-notify/himari-code-notify-intro.mp4">ブラウザで再生</a> ・ <a href="./assets/himari-code-notify-intro.mp4?raw=true">ダウンロード</a>（MP4・42秒・約10 MB・音声あり） VOICEVOX:冥鳴ひまり</sub></p>
 
 AI に作業を任せて席を立つと、終わったのに気づかず放置しがちです。声とデスクトップ通知が出るので、画面を見ていなくても分かります。
 
